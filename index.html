@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Beautiful Mistakes Discovery Quiz</title>
+
+<script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400&family=Josefin+Sans:wght@200;300;400&display=swap" rel="stylesheet">
+
+<style>
+
+body{
+margin:0;
+font-family:Georgia,serif;
+overflow-x:hidden;
+transition:background .7s ease;
+}
+
+.container{
+max-width:720px;
+margin:auto;
+padding:60px 20px 90px;
+position:relative;
+z-index:2;
+}
+
+h1{
+font-family:'Cormorant Garamond',serif;
+font-style:italic;
+font-weight:300;
+font-size:clamp(42px,7vw,70px);
+margin:0 0 12px;
+text-align:center;
+}
+
+.subtitle{
+font-family:'Josefin Sans',sans-serif;
+letter-spacing:.25em;
+text-transform:uppercase;
+font-size:11px;
+text-align:center;
+color:#999;
+margin-bottom:30px;
+}
+
+.card{
+background:rgba(255,255,255,0.85);
+border-radius:6px;
+padding:28px;
+margin-bottom:20px;
+border:1px solid rgba(0,0,0,.06);
+backdrop-filter:blur(6px);
+animation:fadeUp .5s ease;
+}
+
+.option{
+width:100%;
+padding:16px;
+margin-bottom:10px;
+border-radius:4px;
+border:1px solid rgba(0,0,0,.1);
+background:white;
+cursor:pointer;
+font-family:'Cormorant Garamond',serif;
+font-size:19px;
+transition:.2s;
+}
+
+.option:hover{
+transform:translateX(6px);
+box-shadow:0 6px 18px rgba(0,0,0,.12);
+}
+
+.progress{
+height:4px;
+background:#ddd;
+margin-bottom:28px;
+border-radius:2px;
+overflow:hidden;
+}
+
+.bar{
+height:100%;
+transition:width .6s ease;
+}
+
+button{
+font-family:'Josefin Sans',sans-serif;
+letter-spacing:.2em;
+text-transform:uppercase;
+font-size:11px;
+border:none;
+padding:12px 30px;
+border-radius:3px;
+cursor:pointer;
+}
+
+.center{text-align:center;}
+
+.review{
+display:flex;
+justify-content:space-between;
+padding:12px 14px;
+margin-bottom:6px;
+background:rgba(255,255,255,.7);
+border-radius:3px;
+}
+
+.scoreMeter{
+height:10px;
+background:#eee;
+border-radius:6px;
+overflow:hidden;
+margin-top:20px;
+}
+
+.scoreBar{
+height:100%;
+transition:width 1s ease;
+}
+
+/* animations */
+
+@keyframes fadeUp{
+from{opacity:0;transform:translateY(15px);}
+to{opacity:1;transform:translateY(0);}
+}
+
+/* particle system */
+
+.particle{
+position:absolute;
+border-radius:50%;
+opacity:.15;
+animation:float linear infinite;
+}
+
+@keyframes float{
+0%{transform:translateY(0)}
+50%{transform:translateY(-40px)}
+100%{transform:translateY(0)}
+}
+
+/* mobile */
+
+@media (max-width:600px){
+
+.container{
+padding:40px 16px 70px;
+}
+
+.option{
+font-size:18px;
+padding:14px;
+}
+
+}
+
+</style>
+
+</head>
+
+<body>
+
+<div id="root"></div>
+
+<script type="text/babel">
+
+const {useState,useEffect}=React;
+
+function shuffle(arr){
+const a=[...arr];
+for(let i=a.length-1;i>0;i--){
+const j=Math.floor(Math.random()*(i+1));
+[a[i],a[j]]=[a[j],a[i]];
+}
+return a;
+}
+
+/* question bank */
+
+const inventions=[
+
+{
+name:"Penicillin",
+year:"1928",
+clues:[
+"A scientist returned from vacation to find mold had ruined his experiment.",
+"A contaminated petri dish revealed something that killed bacteria."
+],
+explanation:"Alexander Fleming discovered penicillin when mold killed bacteria in an uncovered petri dish."
+},
+
+{
+name:"Post-it Notes",
+year:"1968",
+clues:[
+"A weak glue nobody wanted eventually became office gold.",
+"An engineer invented a glue that barely stuck to anything."
+],
+explanation:"Spencer Silver's weak adhesive became Post-it Notes."
+},
+
+{
+name:"Velcro",
+year:"1941",
+clues:[
+"A hiker studied burrs that stuck to clothing and dog fur.",
+"A plant inspired a revolutionary fastening system."
+],
+explanation:"George de Mestral invented Velcro after studying burrs."
+},
+
+{
+name:"X-Rays",
+year:"1895",
+clues:[
+"A mysterious glow across the lab revealed invisible radiation.",
+"A scientist saw bones through flesh for the first time."
+],
+explanation:"Wilhelm Röntgen discovered X-rays."
+},
+
+{
+name:"Chocolate Chip Cookies",
+year:"1930",
+clues:[
+"A baker expected chocolate pieces to melt into dough.",
+"A dessert mistake became the most famous cookie in the world."
+],
+explanation:"Ruth Wakefield invented chocolate chip cookies."
+},
+
+{
+name:"Teflon",
+year:"1938",
+clues:[
+"A chemist opened a container expecting gas but found powder.",
+"A mysterious substance turned out to be extremely slippery."
+],
+explanation:"Roy Plunkett accidentally discovered PTFE."
+}
+
+];
+
+const colors=[
+["#e8f5e4","#2d6a27"],
+["#fff8ed","#7a4a00"],
+["#f3eeff","#3d1f6b"],
+["#eaf3ff","#0a2e5c"],
+["#fff5e8","#5c3000"],
+["#eafaf7","#1a4a44"]
+];
+
+function Particle({style}){return <div className="particle" style={style}/>}
+
+function App(){
+
+const[questions,setQuestions]=useState([]);
+const[current,setCurrent]=useState(0);
+const[selected,setSelected]=useState(null);
+const[score,setScore]=useState(0);
+const[done,setDone]=useState(false);
+const[review,setReview]=useState([]);
+
+useEffect(()=>{
+
+const q=shuffle(inventions).map((inv,i)=>{
+
+const clue=inv.clues[Math.floor(Math.random()*inv.clues.length)];
+
+const wrong=shuffle(inventions.filter(x=>x.name!==inv.name)).slice(0,3).map(x=>x.name);
+
+const options=shuffle([inv.name,...wrong]);
+
+return{
+clue,
+answer:inv.name,
+options,
+year:inv.year,
+explanation:inv.explanation,
+color:colors[i%colors.length][0],
+accent:colors[i%colors.length][1]
+};
+
+});
+
+setQuestions(q);
+
+},[]);
+
+if(!questions.length)return null;
+
+const q=questions[current];
+
+function choose(opt){
+if(selected)return;
+setSelected(opt);
+if(opt===q.answer)setScore(s=>s+1);
+}
+
+function next(){
+setReview(r=>[...r,{answer:q.answer,selected}]);
+
+if(current+1>=questions.length){
+setDone(true);
+}else{
+setCurrent(c=>c+1);
+setSelected(null);
+}
+}
+
+function restart(){
+window.location.reload();
+}
+
+const shareLink=window.location.href.split("?")[0]+"?score="+score;
+
+return(
+
+<div style={{background:q.color,minHeight:"100vh",position:"relative"}}>
+
+{[...Array(18)].map((_,i)=>(
+<Particle key={i} style={{
+width:20+Math.random()*40,
+height:20+Math.random()*40,
+background:q.accent,
+left:Math.random()*100+"%",
+top:Math.random()*100+"%",
+animationDuration:(6+Math.random()*6)+"s"
+}}/>
+))}
+
+<div className="container">
+
+<p className="subtitle">Can you guess the</p>
+<h1>Beautiful Mistake?</h1>
+
+{!done?(
+<>
+
+<div className="progress">
+<div className="bar" style={{width:(current/questions.length)*100+"%",background:q.accent}}/>
+</div>
+
+<div className="card">
+<p style={{fontFamily:'Cormorant Garamond',fontStyle:'italic',fontSize:20}}>
+"{q.clue}"
+</p>
+</div>
+
+{q.options.map(o=>{
+
+let style={};
+
+if(selected){
+if(o===q.answer)style={background:q.accent+"20",border:"1px solid "+q.accent,color:q.accent};
+if(o===selected && o!==q.answer)style={background:"#fee2e2",border:"1px solid #f87171"};
+}
+
+return(
+<button key={o} className="option" onClick={()=>choose(o)} disabled={selected} style={style}>
+{o}
+</button>
+)
+
+})}
+
+{selected && (
+
+<div className="card">
+
+<p style={{fontFamily:'Josefin Sans',letterSpacing:'.15em',fontSize:11,color:q.accent}}>
+{selected===q.answer?"Correct":"Answer: "+q.answer} • {q.year}
+</p>
+
+<p style={{fontFamily:'Cormorant Garamond',fontSize:18}}>
+{q.explanation}
+</p>
+
+<button style={{background:q.accent,color:"#fff"}} onClick={next}>
+{current+1>=questions.length?"Results":"Next"}
+</button>
+
+</div>
+
+)}
+
+</>
+):(
+
+
+<div className="card center">
+
+<h2 style={{fontSize:64,fontFamily:'Cormorant Garamond',fontWeight:300}}>
+{score}/{questions.length}
+</h2>
+
+<div className="scoreMeter">
+<div className="scoreBar" style={{width:(score/questions.length)*100+"%",background:q.accent}}/>
+</div>
+
+<p style={{fontFamily:'Cormorant Garamond',fontStyle:'italic',fontSize:20,color:"#777"}}>
+{score===questions.length?"A master of happy accidents.":
+score>=4?"You see the brilliance in mistakes.":
+score>=2?"Curiosity leads to discovery.":
+"The unexpected still awaits you."}
+</p>
+
+<p style={{fontSize:12}}>Share your score:</p>
+
+<input value={shareLink} readOnly style={{width:"100%",padding:"8px"}}/>
+
+<div style={{marginTop:20}}>
+<button onClick={restart} style={{background:"#222",color:"#fff"}}>Play Again</button>
+</div>
+
+<h3 style={{marginTop:30}}>Answer Review</h3>
+
+{review.map((r,i)=>{
+
+const correct=r.selected===r.answer;
+
+return(
+<div key={i} className="review" style={{borderLeft:"4px solid "+(correct?"#3b7":"#e55")}}>
+<span>{r.answer}</span>
+<span>{correct?"✓":"✗"}</span>
+</div>
+)
+
+})}
+
+</div>
+
+)}
+
+</div>
+</div>
+
+)
+
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>)
+
+</script>
+
+</body>
+</html>
